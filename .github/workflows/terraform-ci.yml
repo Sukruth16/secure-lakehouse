@@ -1,0 +1,32 @@
+name: terraform-ci
+
+on:
+  pull_request:
+    paths: ["terraform/**", ".github/workflows/terraform-ci.yml"]
+  push:
+    branches: [main]
+    paths: ["terraform/**", ".github/workflows/terraform-ci.yml"]
+
+permissions:
+  contents: read   # least privilege for the CI token
+
+jobs:
+  fmt-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.3"
+
+      - name: terraform fmt (check only)
+        run: terraform fmt -check -recursive terraform
+
+      - name: validate bootstrap
+        working-directory: terraform/bootstrap
+        run: terraform init -backend=false -input=false && terraform validate
+
+      - name: validate dev
+        working-directory: terraform/envs/dev
+        run: terraform init -backend=false -input=false && terraform validate
