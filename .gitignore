@@ -1,0 +1,30 @@
+# ---- secrets: NEVER commit ----
+.envrc
+.env
+.env.*
+*.pem
+*.key
+.protegrity/
+
+# ---- python ----
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# ---- terraform ----
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!example.tfvars
+crash.log
+
+# ---- spark / local data ----
+spark-warehouse/
+metastore_db/
+data/
+*.parquet
+
+# ---- macOS ----
+.DS_Store
