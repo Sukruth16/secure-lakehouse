@@ -1,0 +1,3 @@
+protegrity-ai-developer-python
+faker
+pytest
