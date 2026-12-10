@@ -31,3 +31,6 @@ data/
 
 # ---- terraform backend config (contains account ID) ----
 backend.hcl
+
+# ---- local logs ----
+logs/

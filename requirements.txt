@@ -1,3 +1,5 @@
 protegrity-ai-developer-python
 faker
 pytest
+confluent-kafka
+boto3[crt]
