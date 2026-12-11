@@ -20,3 +20,7 @@ output "roles" {
     analyst  = aws_iam_role.analyst.arn
   }
 }
+
+output "data_engineer_role" {
+  value = aws_iam_role.data_engineer.arn
+}

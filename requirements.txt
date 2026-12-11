@@ -3,3 +3,4 @@ faker
 pytest
 confluent-kafka
 boto3[crt]
+pyspark

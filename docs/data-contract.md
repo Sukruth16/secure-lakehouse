@@ -49,3 +49,8 @@ Consumer: `protection/` consumer (plays the central tokenization service).
 - Null email → allowed, passed through as null
 - Invalid SSN (empty / wrong length / null) → **quarantined** by the consumer (Step 3)
 - `account_number` sent as integer (leading zeros lost) → **quarantined** (Step 3)
+
+## v1.1 change (Step 4) — customer_updated
+- New event_type `customer_updated`: same payload and rules as `customer_created` (full snapshot after a change).
+- Approved before the producer sent it; the protection map was updated first.
+- Before approval, unknown event types are quarantined (`UNKNOWN_EVENT_TYPE`) — fail-closed for schema drift.

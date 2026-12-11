@@ -95,3 +95,46 @@ resource "aws_iam_role_policy" "analyst" {
     ]
   })
 }
+
+# Persona: data engineer — read bronze, read/write silver + gold. No quarantine, no secret, no bronze writes.
+resource "aws_iam_role" "data_engineer" {
+  name                 = "lakehouse-data-engineer"
+  description          = "Spark jobs: bronze read, silver/gold read-write"
+  assume_role_policy   = local.trust_this_account
+  max_session_duration = 3600
+}
+
+resource "aws_iam_role_policy" "data_engineer" {
+  name = "data-engineer-medallion"
+  role = aws_iam_role.data_engineer.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "ReadBronze"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject"]
+        Resource = "${module.zone["bronze"].arn}/*"
+      },
+      {
+        Sid      = "ReadWriteSilverGold"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+        Resource = ["${module.zone["silver"].arn}/*", "${module.zone["gold"].arn}/*"]
+      },
+      {
+        Sid      = "ListMedallionZones"
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = [module.zone["bronze"].arn, module.zone["silver"].arn, module.zone["gold"].arn]
+      },
+      {
+        Sid       = "KmsOnlyViaS3"
+        Effect    = "Allow"
+        Action    = ["kms:Decrypt", "kms:GenerateDataKey"]
+        Resource  = aws_kms_key.data.arn
+        Condition = { StringEquals = { "kms:ViaService" = "s3.${var.region}.amazonaws.com" } }
+      }
+    ]
+  })
+}

@@ -139,3 +139,26 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def generate_updates(base_events, n=5, seed=99, start=datetime(2026, 12, 5, tzinfo=timezone.utc)):
+    """Step 4: address changes for n existing customers (event_type customer_updated) — feeds SCD2."""
+    rng = random.Random(seed)
+    Faker.seed(seed)
+    fake = Faker("en_US")
+    customers = [e for e in base_events if e["event_type"] == "customer_created"
+                 and isinstance(e["payload"].get("ssn"), str) and len(e["payload"]["ssn"]) == 9]
+    unique = list({e["payload"]["customer_id"]: e for e in customers}.values())
+    updates, clock = [], start
+    for e in rng.sample(unique, n):
+        clock += timedelta(minutes=rng.randint(5, 60))
+        p = dict(e["payload"], street=fake.street_address(), city=fake.city(),
+                 state=fake.state_abbr(), zip=fake.zipcode())
+        updates.append({
+            "event_id": str(uuid.UUID(int=rng.getrandbits(128), version=4)),
+            "event_type": "customer_updated",
+            "event_ts": clock.isoformat().replace("+00:00", "Z"),
+            "schema_version": SCHEMA_VERSION,
+            "payload": p,
+        })
+    return updates

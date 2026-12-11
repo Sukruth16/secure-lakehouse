@@ -34,6 +34,8 @@ ELEMENTS = {
     "account_opened": {"account_number": "fpe_numeric", "card_number": "ccn"},
     "transaction": {"account_number": "fpe_numeric"},
 }
+ELEMENTS["customer_updated"] = ELEMENTS["customer_created"]   # Step 4: approved contract change (same fields)
+CUSTOMER_TYPES = ("customer_created", "customer_updated")
 
 log = logging.getLogger("protection")
 
@@ -84,7 +86,7 @@ def validate(event):
         if not (isinstance(v, str) and len(v) == n and v.isdigit()):
             bad.append(field)
 
-    if etype == "customer_created":
+    if etype in CUSTOMER_TYPES:
         digits("ssn", 9)
         digits("phone", 10)
     if etype in ("account_opened", "transaction"):
@@ -109,7 +111,7 @@ def derive(event, today):
     """Safe derived fields, computed from clear values BEFORE they are tokenized."""
     etype, p = event["event_type"], event["payload"]
     d = {}
-    if etype == "customer_created":
+    if etype in CUSTOMER_TYPES:
         dob = date.fromisoformat(p["dob"])
         d.update(ssn_last4=p["ssn"][-4:], phone_last4=p["phone"][-4:],
                  zip3=(p.get("zip") or "")[:3] or None,

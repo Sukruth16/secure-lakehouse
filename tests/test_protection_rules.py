@@ -89,3 +89,19 @@ def test_redact_filter_masks_digits_and_emails():
     rec = logging.LogRecord("t", logging.INFO, "", 0, "ssn=%s email=%s", ("900123456", "a.b@example.com"), None)
     RedactFilter().filter(rec)
     assert "900123456" not in rec.getMessage() and "example.com" not in rec.getMessage()
+
+
+def test_customer_updated_uses_same_rules():
+    e = _first(EVENTS, "customer_created")
+    upd = dict(e, event_type="customer_updated")
+    validate(upd)
+    assert derive(upd, date(2026, 12, 9))["ssn_last4"] == e["payload"]["ssn"][-4:]
+    out, failed = protect_batch(FakeSession(), [upd])
+    assert failed == {} and out[0]["payload"]["ssn"] != e["payload"]["ssn"]
+
+
+def test_unknown_event_type_is_quarantined():
+    e = dict(_first(EVENTS, "customer_created"), event_type="loan_opened")
+    with pytest.raises(QuarantineError) as q:
+        validate(e)
+    assert q.value.reason == "UNKNOWN_EVENT_TYPE"
