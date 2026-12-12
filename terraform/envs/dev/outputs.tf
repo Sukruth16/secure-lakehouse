@@ -24,3 +24,13 @@ output "roles" {
 output "data_engineer_role" {
   value = aws_iam_role.data_engineer.arn
 }
+
+output "persona_roles" {
+  value = merge({ for k, r in aws_iam_role.reader : k => r.arn },
+    { "data-analyst" = aws_iam_role.analyst.arn, "platform-admin" = aws_iam_role.platform_admin.arn,
+  "security-admin" = aws_iam_role.security_admin.arn })
+}
+
+output "athena_workgroups" {
+  value = [for w in aws_athena_workgroup.persona : w.name]
+}

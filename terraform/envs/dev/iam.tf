@@ -68,32 +68,10 @@ resource "aws_iam_role" "analyst" {
 }
 
 resource "aws_iam_role_policy" "analyst" {
-  name = "analyst-gold-read-only"
-  role = aws_iam_role.analyst.id
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid      = "ReadGoldOnly"
-        Effect   = "Allow"
-        Action   = ["s3:GetObject"]
-        Resource = "${module.zone["gold"].arn}/*"
-      },
-      {
-        Sid      = "ListGold"
-        Effect   = "Allow"
-        Action   = ["s3:ListBucket"]
-        Resource = module.zone["gold"].arn
-      },
-      {
-        Sid       = "DecryptOnlyViaS3"
-        Effect    = "Allow"
-        Action    = ["kms:Decrypt"]
-        Resource  = aws_kms_key.data.arn
-        Condition = { StringEquals = { "kms:ViaService" = "s3.${var.region}.amazonaws.com" } }
-      }
-    ]
-  })
+  # Step 5: replaced "read all of gold" with table-level access (see access.tf)
+  name   = "analyst-serving-tables"
+  role   = aws_iam_role.analyst.id
+  policy = data.aws_iam_policy_document.reader["data-analyst"].json
 }
 
 # Persona: data engineer — read bronze, read/write silver + gold. No quarantine, no secret, no bronze writes.

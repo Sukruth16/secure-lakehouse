@@ -48,8 +48,20 @@ def main():
            .agg(F.count("*").alias("txn_count"), F.sum("amount_cents").alias("total_amount_cents"),
                 F.round(F.avg("amount_cents"), 0).cast("long").alias("avg_amount_cents")))
 
+    # Step 5: per-persona serving tables (current customer versions only). Each exposes ONLY the columns
+    # that persona may see (docs/access-matrix.md); IAM + Glue grants then decide who can query which table.
+    current = dim_customer.filter("is_current")
+    serving = {
+        "serving_analyst_customer": current.select("customer_id", "ssn_token", "email_domain", "phone_last4",
+                                                   "birth_year", "city", "state", "zip3"),
+        "serving_ds_customer": current.select("customer_id", "ssn_token", "age_band", "zip3", "state"),
+        "serving_support_customer": current.select("customer_id", "ssn_last4", "phone_last4", "city", "state"),
+        "serving_support_account": dim_account.select("customer_id", "account_type", "account_last4", "card_last4"),
+    }
+
     tables = {"dim_customer": dim_customer, "dim_account": dim_account,
               "fact_transactions": fact, "agg_daily_spend": agg}
+    tables.update(serving)
     for name, df in tables.items():
         df.write.mode("overwrite").parquet(f"{LAKE}/gold/{name}")
         print(f"gold.{name:<18} rows={spark.read.parquet(f'{LAKE}/gold/{name}').count()}")

@@ -39,7 +39,7 @@ expect deny  "pipeline writes gold"              lakehouse-pipeline aws s3 cp /t
 expect allow "pipeline reads Protegrity secret"  lakehouse-pipeline aws secretsmanager get-secret-value --secret-id "$SECRET" --region "$REGION"
 
 echo "== data analyst (gold reader) =="
-expect allow "analyst reads gold"                lakehouse-data-analyst aws s3 cp "s3://${GOLD}/persona-test.txt" -
+expect deny  "analyst reads ANY gold object (Step 5: tables only)"              lakehouse-data-analyst aws s3 cp "s3://${GOLD}/persona-test.txt" -
 expect deny  "analyst reads bronze"              lakehouse-data-analyst aws s3 cp "s3://${BRONZE}/persona-test.txt" -
 expect deny  "analyst writes bronze"             lakehouse-data-analyst aws s3 cp /tmp/persona-test.txt "s3://${BRONZE}/analyst.txt"
 expect deny  "analyst reads Protegrity secret"   lakehouse-data-analyst aws secretsmanager get-secret-value --secret-id "$SECRET" --region "$REGION"
