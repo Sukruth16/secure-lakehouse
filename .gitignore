@@ -34,3 +34,4 @@ backend.hcl
 
 # ---- local logs ----
 logs/
+build/

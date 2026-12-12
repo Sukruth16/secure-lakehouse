@@ -34,3 +34,11 @@ output "persona_roles" {
 output "athena_workgroups" {
   value = [for w in aws_athena_workgroup.persona : w.name]
 }
+
+output "detokenize_function" {
+  value = aws_lambda_function.detokenize.function_name
+}
+
+output "security_alerts_topic" {
+  value = aws_sns_topic.security_alerts.name
+}

@@ -43,6 +43,31 @@ resource "aws_cloudtrail" "main" {
   include_global_service_events = false
   enable_log_file_validation    = true # tamper detection (threat model: repudiation)
   depends_on                    = [module.trail_logs]
+
+  # Step 5B. Advanced selectors replace the default, so management events must be listed explicitly.
+  advanced_event_selector {
+    name = "All management events (same as before)"
+    field_selector {
+      field  = "eventCategory"
+      equals = ["Management"]
+    }
+  }
+
+  advanced_event_selector {
+    name = "Detokenize Lambda invocations (who called, when)"
+    field_selector {
+      field  = "eventCategory"
+      equals = ["Data"]
+    }
+    field_selector {
+      field  = "resources.type"
+      equals = ["AWS::Lambda::Function"]
+    }
+    field_selector {
+      field  = "resources.ARN"
+      equals = [aws_lambda_function.detokenize.arn]
+    }
+  }
 }
 
 # Empty secret "container". The VALUE is added via CLI so it never lands in Terraform state.

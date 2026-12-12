@@ -28,3 +28,16 @@ Clear PII exists **only** between producer and the protection consumer. Everythi
 - Compromise of the developer laptop itself.
 - Protegrity's hosted service security (vendor responsibility).
 - Real production data (project uses synthetic data only).
+
+## Step 5B additions
+| Threat | Mitigation | Test |
+|---|---|---|
+| Bulk extraction via detokenize (Information disclosure) | IAM: investigator only; max 10 tokens/call; field allowlist; spike alarm (>10 calls/5 min) | verify_step5_detok, drill 5B.4 (alarm email received) |
+| Probing the detokenize API (Elevation of privilege) | Contract validation; rejected-requests alarm (≥3/5 min) | verify_step5_detok (alarm email received) |
+| Repudiation ("I never looked that up") | CloudTrail data events record the caller role per Invoke; function audit line per call (no values); linked by request ID (21/21 verified) | audit_check_step5 |
+
+**Design decision:** SSN is not detokenizable at all (Dev Edition policy grants no role unprotect on `ssn`, verified 2026-12-12; investigators verify identity with `ssn_last4`). Card numbers use Protegrity user `finance`, account numbers use `marketing`: a Dev Edition mapping; production would use one dedicated Protegrity role for this service.
+**Finding:** the Protegrity SDK stamps bulk code 8 on every item when the HTTP call succeeds; a not-permitted item comes back as `None`. The function treats None, a non-8 code, or the token echoed back as "not revealed" (fail closed).
+**Known gap (observed, not documented by AWS):** Lambda Invoke attempts denied by IAM did not appear in the trail (16 denied attempts, 0 records). Successful calls are fully recorded. Follow-up in Step 6/7: detection of denied attempts.
+**Accepted risk:** the SNS alert topic is not CMK-encrypted (CloudWatch alarms cannot publish to topics using the AWS-managed SNS key). Alarm messages contain metric names and counts only. Production: dedicated CMK; alerts to a team mailbox or pager, not a personal inbox.
+**Accepted risk:** the account admin (lakehouse-admin) can also invoke detokenize (break-glass). Such calls are recorded in CloudTrail; reviewed in Step 7.
