@@ -87,3 +87,31 @@ output "id" {
 output "arn" {
   value = aws_s3_bucket.this.arn
 }
+
+variable "noncurrent_version_days" {
+  description = "Days to keep old (overwritten or deleted) object versions before they expire"
+  type        = number
+  default     = 90
+}
+
+# Step 6 (checkov CKV2_AWS_61): versioned buckets keep every old version forever. Expire old versions
+# after var.noncurrent_version_days and clean up stalled multipart uploads. Current objects are never touched.
+resource "aws_s3_bucket_lifecycle_configuration" "this" {
+  bucket = aws_s3_bucket.this.id
+
+  rule {
+    id     = "expire-old-versions-and-stalled-uploads"
+    status = "Enabled"
+    filter {}
+
+    noncurrent_version_expiration {
+      noncurrent_days = var.noncurrent_version_days
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+
+  depends_on = [aws_s3_bucket_versioning.this]
+}

@@ -47,7 +47,7 @@ def fake_phone(rng: random.Random) -> str:
 def generate_events(customers=50, accounts_per=2, txns_per=5, seed=42,
                     dup_rate=0.02, null_rate=0.05, bad_rate=0.01,
                     start=datetime(2026, 12, 1, tzinfo=timezone.utc)):
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # seeded on purpose: reproducible SYNTHETIC data, not security  # nosec B311
     Faker.seed(seed)
     fake = Faker("en_US")
     events = []
@@ -143,7 +143,7 @@ if __name__ == "__main__":
 
 def generate_updates(base_events, n=5, seed=99, start=datetime(2026, 12, 5, tzinfo=timezone.utc)):
     """Step 4: address changes for n existing customers (event_type customer_updated) — feeds SCD2."""
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # seeded on purpose: reproducible SYNTHETIC data, not security  # nosec B311
     Faker.seed(seed)
     fake = Faker("en_US")
     customers = [e for e in base_events if e["event_type"] == "customer_created"
