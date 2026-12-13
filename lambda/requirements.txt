@@ -1,0 +1,9 @@
+# Detokenize Lambda dependencies — every package pinned (incl. transitive) so CI and laptop build
+# the SAME package. boto3/botocore come from the Lambda runtime. Update deliberately; pip-audit checks these.
+protegrity-ai-developer-python==1.2.2
+requests==2.34.2
+urllib3==2.8.0
+idna==3.22
+certifi==2026.11.20
+charset-normalizer==3.5.3
+PyYAML==6.0.4

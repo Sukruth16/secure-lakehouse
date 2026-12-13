@@ -1,0 +1,31 @@
+# Checkov config for CI. Every skipped check is an ACCEPTED or NOT-APPLICABLE finding with its reason in
+# docs/security-exceptions.md (owner + review date). Anything not listed here fails the pipeline.
+framework:
+  - terraform
+compact: true
+quiet: true
+skip-download: true            # don't call the vendor's online API from CI
+skip-check:
+  # S3
+  - CKV_AWS_18                 # access logging: object access audited via CloudTrail data events (accept)
+  - CKV2_AWS_62                # event notifications: nothing reacts to uploads (n/a)
+  - CKV_AWS_144                # cross-region replication: single-region dev; prod DR decision (accept, dev)
+  # IAM
+  - CKV_AWS_355                # "*" on read-only describe/list actions of admin roles; data explicitly denied (accept)
+  # CloudTrail
+  - CKV_AWS_67                 # multi-region: project locked to us-east-2; bank uses an org trail (accept, dev)
+  - CKV_AWS_35                 # CMK for trail logs: SSE-S3 + log file validation (accept)
+  - CKV_AWS_252                # trail -> SNS: revisit in Step 7 with denied-attempt detection (accept)
+  - CKV2_AWS_10                # trail -> CloudWatch Logs: revisit in Step 7 (accept)
+  # CloudWatch Logs / SNS
+  - CKV_AWS_158                # CMK for log group: audit lines hold no tokens/values (accept)
+  - CKV_AWS_26                 # CMK for SNS: alarms can't publish to AWS-managed-key topics (accept)
+  # Lambda
+  - CKV_AWS_117                # VPC: Protegrity Dev Edition is internet SaaS; NAT cost (accept, dev)
+  - CKV_AWS_116                # DLQ: only for async invokes; ours are synchronous (n/a)
+  - CKV_AWS_115                # reserved concurrency: new-account quota; max-10 + spike alarm (accept)
+  - CKV_AWS_173                # CMK for env vars: env holds only the secret NAME (accept)
+  - CKV_AWS_272                # code signing: production must-have (accept, dev)
+  - CKV_AWS_50                 # X-Ray: observability, not a control here (accept)
+  # Secrets Manager
+  - CKV2_AWS_57                # auto-rotation: Dev Edition creds can't be rotated by API; manual runbook (accept)

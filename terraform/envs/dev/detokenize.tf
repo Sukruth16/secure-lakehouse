@@ -6,6 +6,7 @@ variable "alert_email" {
   description = "Email for security alerts (set TF_VAR_alert_email in .envrc; never commit it). Empty = no subscription."
   type        = string
   default     = ""
+  sensitive   = true # an email address is personal data: keep it out of plan logs
 }
 
 locals {
@@ -35,7 +36,7 @@ resource "aws_iam_role" "detokenize_fn" {
 
 resource "aws_cloudwatch_log_group" "detokenize" {
   name              = "/aws/lambda/${local.detok_name}"
-  retention_in_days = 90
+  retention_in_days = 365
 }
 
 resource "aws_iam_role_policy" "detokenize_fn" {

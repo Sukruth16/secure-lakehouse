@@ -22,7 +22,7 @@ from confluent_kafka import Consumer, KafkaException
 
 REGION = "us-east-2"
 TOPIC = "banking.events.raw"
-SECRET_ID = "lakehouse/protegrity-dev"
+SECRET_ID = "lakehouse/protegrity-dev"  # this is the secret NAME, not its value  # nosec B105
 PIPELINE_ROLE = "lakehouse-pipeline"
 POLICY_USER = "admin"          # Protegrity demo user that can protect but not unprotect (smoke-tested)
 PROTECT_OK = 6                 # Protegrity bulk protect success code

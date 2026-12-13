@@ -1,0 +1,130 @@
+# Step 6 — DevSecOps pipeline. Runs on every pull request to main and every push to main.
+# Gates: secrets -> Python (tests, bandit, pip-audit) -> IaC (checkov) -> Terraform (fmt, validate, OIDC plan).
+# Apply stays on the laptop until Step 7 (approval gates need a public repo on GitHub Free).
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read          # least privilege by default; jobs add only what they need
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: gitleaks (secrets)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0                          # scan the full history, not just the last commit
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"       # no write permission needed
+
+  python:
+    name: tests + bandit + pip-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install app dependencies
+        run: python -m pip install -q -r requirements.txt
+      - name: Unit tests (token rules, generator)
+        run: python -m pytest -q
+      - name: Install scanners in their OWN venv (never mixed with the app)
+        run: |
+          python -m venv /tmp/sectools
+          /tmp/sectools/bin/pip install -q bandit pip-audit
+      - name: bandit (Python security)
+        run: /tmp/sectools/bin/bandit -r producer protection spark lambda/detokenize -q
+      - name: pip-audit (known CVEs in app + Lambda dependencies)
+        run: |
+          python -m pip freeze --exclude-editable > /tmp/app-frozen.txt
+          /tmp/sectools/bin/pip-audit --progress-spinner off --no-deps -r /tmp/app-frozen.txt
+          /tmp/sectools/bin/pip-audit --progress-spinner off --no-deps -r lambda/requirements.txt
+
+  iac:
+    name: checkov (infrastructure)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: checkov with documented exceptions (.checkov.yaml)
+        run: |
+          python -m venv /tmp/sectools
+          /tmp/sectools/bin/pip install -q checkov
+          /tmp/sectools/bin/checkov -d terraform --config-file .checkov.yaml
+
+  terraform:
+    name: terraform fmt / validate / plan (OIDC, read-only)
+    runs-on: ubuntu-latest
+    needs: [secrets, python, iac]               # never plan code that failed a security gate
+    permissions:
+      contents: read
+      id-token: write                           # lets this job request a GitHub OIDC token
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+      TF_VAR_tf_state_bucket: ${{ secrets.TF_STATE_BUCKET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: fmt
+        run: terraform fmt -check -recursive terraform
+      - name: validate bootstrap (no backend)
+        run: |
+          terraform -chdir=terraform/bootstrap init -backend=false -input=false
+          terraform -chdir=terraform/bootstrap validate
+      - name: Build the Lambda package (needed by the plan)
+        run: ./lambda/build.sh
+      - name: Log in to AWS with OIDC (1-hour, read-only plan role, no stored keys)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_PLAN_ROLE_ARN }}
+          role-session-name: gha-plan-${{ github.run_id }}
+          aws-region: us-east-2
+      - name: init + validate dev (real backend, read-only)
+        env:
+          BACKEND_HCL: ${{ secrets.BACKEND_HCL }}
+        run: |
+          printf '%s\n' "$BACKEND_HCL" > terraform/envs/dev/backend.hcl
+          terraform -chdir=terraform/envs/dev init -input=false -backend-config=backend.hcl
+          terraform -chdir=terraform/envs/dev validate
+      - name: plan (summary only in logs, no attribute values)
+        run: |
+          set +e
+          terraform -chdir=terraform/envs/dev plan -input=false -lock=false -no-color \
+            -detailed-exitcode -out=tfplan > plan.txt 2>&1
+          code=$?
+          set -e
+          grep -E '^  # |^Plan:|^No changes' plan.txt || true
+          {
+            echo "### terraform plan (dev)"
+            echo "~~~"
+            grep -E '^  # |^Plan:|^No changes' plan.txt || true
+            echo "~~~"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$code" = "1" ]; then tail -30 plan.txt; exit 1; fi
+          echo "plan exit code: $code (0 = no changes, 2 = changes to review)"
