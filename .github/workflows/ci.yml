@@ -1,6 +1,6 @@
 # Step 6 — DevSecOps pipeline. Runs on every pull request to main and every push to main.
 # Gates: secrets -> Python (tests, bandit, pip-audit) -> IaC (checkov) -> Terraform (fmt, validate, OIDC plan).
-# Apply stays on the laptop until Step 7 (approval gates need a public repo on GitHub Free).
+# Step 7: on main, an apply job waits for the required reviewer in the 'production' environment.
 name: ci
 
 on:
@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}   # never cancel a run on main mid-apply
 
 jobs:
   secrets:
@@ -128,3 +128,54 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$code" = "1" ]; then tail -30 plan.txt; exit 1; fi
           echo "plan exit code: $code (0 = no changes, 2 = changes to review)"
+
+  apply:
+    name: terraform apply (production, needs approval)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [terraform]                          # only after every gate AND the plan passed on main
+    runs-on: ubuntu-latest
+    environment: production                     # pauses here until the required reviewer approves
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
+      TF_VAR_tf_state_bucket: ${{ secrets.TF_STATE_BUCKET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build the Lambda package (CI is the ONLY place production artifacts are built)
+        run: ./lambda/build.sh
+      - name: Log in to AWS with OIDC (apply role, production environment only)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_APPLY_ROLE_ARN }}
+          role-session-name: gha-apply-${{ github.run_id }}
+          aws-region: us-east-2
+      - name: init (real backend, with state locking)
+        env:
+          BACKEND_HCL: ${{ secrets.BACKEND_HCL }}
+        run: |
+          printf '%s\n' "$BACKEND_HCL" > terraform/envs/dev/backend.hcl
+          terraform -chdir=terraform/envs/dev init -input=false -backend-config=backend.hcl
+      - name: plan -out, then apply EXACTLY that plan
+        run: |
+          terraform -chdir=terraform/envs/dev plan -input=false -no-color -out=tfplan > plan.txt 2>&1 \
+            || { tail -30 plan.txt; exit 1; }
+          grep -E '^  # |^Plan:|^No changes' plan.txt || true
+          {
+            echo "### terraform apply (production)"
+            echo "~~~"
+            grep -E '^  # |^Plan:|^No changes' plan.txt || true
+            echo "~~~"
+          } >> "$GITHUB_STEP_SUMMARY"
+          terraform -chdir=terraform/envs/dev apply -input=false -no-color tfplan > apply.txt 2>&1 \
+            || { tail -30 apply.txt; exit 1; }
+          grep -E '^Apply complete' apply.txt | tee -a "$GITHUB_STEP_SUMMARY"
