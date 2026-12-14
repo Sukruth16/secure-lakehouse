@@ -85,6 +85,6 @@ python -m tests.verify_step5_access       # live AWS checks (needs aws login)
 
 ## Cost
 
-Roughly **$1–2 per month** at this scale: one customer-managed KMS key (~$1/month), one Secrets Manager secret
-(~$0.40/month); S3, Lambda, Athena, Glue, CloudTrail data events and alarms cost cents. Teardown steps:
+Roughly **$1–2 per month** at this scale: one customer-managed KMS key (about $1/month), one Secrets Manager secret
+(about $0.40/month); S3, Lambda, Athena, Glue, CloudTrail data events and alarms cost cents. Teardown steps:
 `docs/runbooks.md` → RB-7.
