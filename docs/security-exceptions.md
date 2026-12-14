@@ -35,3 +35,12 @@ Enforced in CI through `.checkov.yaml` (IaC) and inline `# nosec` comments (Pyth
 |---|---|---|
 | B311 random | producer/generate.py | Seeded PRNG on purpose: reproducible synthetic data; never used for tokens/keys |
 | B105 hardcoded password | protection/consumer.py | `SECRET_ID` is the secret's name, not its value |
+
+## Added in Step 7 (process exceptions)
+| Item | Decision | Reason | Revisit |
+|---|---|---|---|
+| `prevent_self_review: false` on `production` | Accept (solo) | One-person project; a team must use `true` | When a second maintainer joins |
+| `required_approving_review_count: 0` on `main` | Accept (solo) | GitHub never allows approving your own PR | When a second maintainer joins |
+| Apply re-plans after approval | Accept (dev) | Plans matched in practice; production should apply the reviewed plan artifact | Prod |
+| gitleaks report uploaded as a workflow artifact on a public repo | Accept | Contains findings only; the scan is clean | If a finding ever appears: RB-1 |
+| AccountFullAccessRole (AdministratorAccess) | Accept | Break-glass admin of the new AWS experience; used for bootstrap and RB-4 only | Quarterly access review |

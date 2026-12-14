@@ -41,3 +41,21 @@ Clear PII exists **only** between producer and the protection consumer. Everythi
 **Known gap (observed, not documented by AWS):** Lambda Invoke attempts denied by IAM did not appear in the trail (16 denied attempts, 0 records). Successful calls are fully recorded. Follow-up in Step 6/7: detection of denied attempts.
 **Accepted risk:** the SNS alert topic is not CMK-encrypted (CloudWatch alarms cannot publish to topics using the AWS-managed SNS key). Alarm messages contain metric names and counts only. Production: dedicated CMK; alerts to a team mailbox or pager, not a personal inbox.
 **Accepted risk:** the account admin (lakehouse-admin) can also invoke detokenize (break-glass). Such calls are recorded in CloudTrail; reviewed in Step 7.
+
+## Step 6–7 additions (pipeline and operations)
+| Threat | Mitigation | Test / evidence |
+|---|---|---|
+| Stolen CI credentials (Spoofing) | No stored AWS keys: GitHub OIDC, 1-hour sessions, trust pinned to this repo's immutable IDs | Plan + apply jobs log in via OIDC |
+| Malicious or careless infrastructure change (Tampering / Elevation) | checkov gate with documented exceptions; plan before apply; required reviewer; protected `main` | Drill: admin-everything policy blocked on 8 rules |
+| Pipeline grants itself more power (Elevation) | Apply role denied all writes to CI roles + OIDC provider; changes are break-glass (RB-4) | Policy review; `cicd_apply.tf` |
+| Pipeline reads data (Information disclosure) | Plan and apply roles explicitly denied lake objects, results, logs, secret, detokenize | Policy review |
+| Pipeline blinds audit or destroys key (Repudiation / DoS) | Apply role denied cloudtrail:StopLogging/DeleteTrail, kms:ScheduleKeyDeletion/DisableKey | Policy review |
+| Fork PR abuses CI (Spoofing) | Fork PRs get no secrets and no OIDC token; apply only in `production` from `main` | GitHub platform behaviour + environment trust |
+| Leaked secret in history (Information disclosure) | gitleaks on full history; RB-1 rotate-first | gitleaks job |
+| Vulnerable dependency (Tampering) | pip-audit on app + pinned Lambda deps; tools isolated from app env | pip-audit job |
+| Configuration drift (Tampering) | Drift check RB-6; artifacts built only in CI | `No changes` after CI apply |
+
+**Accepted (solo project):** the deploy approver is the author (`prevent_self_review: false`); a team setup requires `true`.
+**Known gap:** the apply job re-plans after approval; the reviewed and applied plans matched in our run, but a
+production pipeline should pass the reviewed plan file between jobs.
+**Still open from Step 5:** IAM-denied Lambda invokes are not recorded in the trail.
